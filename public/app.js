@@ -188,19 +188,14 @@
 
     recomputeLanes() {
       const h = window.innerHeight;
-      const topSafe = Math.max(66, h * 0.09);
-      const bottomSafe = h - Math.max(195, h * 0.26);
-      const usable = Math.max(160, bottomSafe - topSafe);
-      const count = h < 700 ? 5 : 6;
-      const step = usable / count;
+      // 仅将祝福轨道布置在树尖上方的夜空留白区，绝不遮挡饱满的圣诞树主体
+      const topSafe = Math.max(66, Math.round(h * 0.095));
+      const laneGap = h < 700 ? 40 : 46;
 
-      this.lanes = [];
-      for (let i = 0; i < count; i++) {
-        this.lanes.push({
-          y: Math.round(topSafe + step * i + step * 0.18),
-          lastItem: null
-        });
-      }
+      this.lanes = [
+        { y: topSafe, lastItem: null },
+        { y: topSafe + laneGap, lastItem: null }
+      ];
     }
 
     setPool(wishes) {
@@ -241,7 +236,7 @@
 
     pickLane(preferCenter = false) {
       const vw = window.innerWidth;
-      const minGap = vw < 500 ? 36 : 54;
+      const minGap = vw < 500 ? 72 : 120;
       const freeLanes = [];
 
       for (let i = 0; i < this.lanes.length; i++) {
@@ -258,8 +253,6 @@
 
       if (freeLanes.length === 0) return -1;
       if (preferCenter) {
-        const mid = (this.lanes.length - 1) / 2;
-        freeLanes.sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
         return freeLanes[0];
       }
       return freeLanes[Math.floor(Math.random() * freeLanes.length)];
@@ -297,10 +290,10 @@
       this.container.appendChild(el);
       const width = el.offsetWidth || 220;
 
-      const baseSpeed = vw < 520 ? 50 : 66;
-      const speed = baseSpeed + Math.random() * 18;
+      const baseSpeed = vw < 520 ? 46 : 60;
+      const speed = baseSpeed + Math.random() * 14;
       const startX = vw + 18;
-      const jitterY = Math.round((Math.random() - 0.5) * 10);
+      const jitterY = Math.round((Math.random() - 0.5) * 4);
 
       el.style.transform = `translate3d(${startX}px, ${lane.y + jitterY}px, 0)`;
 
@@ -336,13 +329,13 @@
 
       if (!this.hidden) {
         this.spawnCooldown -= dt;
-        const maxOnScreen = window.innerWidth < 520 ? 6 : 9;
+        const maxOnScreen = window.innerWidth < 520 ? 2 : 3;
 
         if (this.priorityQueue.length > 0 && this.spawnCooldown <= 0) {
           const next = this.priorityQueue[0];
           if (this.spawnOne(next.wish, next.isFresh)) {
             this.priorityQueue.shift();
-            this.spawnCooldown = 0.55;
+            this.spawnCooldown = 1.6;
           }
         } else if (
           this.autoFlowEnabled &&
@@ -353,9 +346,9 @@
           const wish = this.pool[this.poolCursor % this.pool.length];
           this.poolCursor = (this.poolCursor + 1) % this.pool.length;
           if (this.spawnOne(wish, false)) {
-            this.spawnCooldown = 1.25 + Math.random() * 1.15;
+            this.spawnCooldown = 3.6 + Math.random() * 1.8;
           } else {
-            this.spawnCooldown = 0.45;
+            this.spawnCooldown = 0.8;
           }
         }
       }
@@ -385,8 +378,8 @@
         heroCalligraphy.classList.add('is-revealed');
       } else if (stage === 'readyForDanmaku') {
         danmaku.setAutoFlow(true);
-        const preview = [...allWishes].slice(-3).reverse();
-        preview.forEach((w) => danmaku.enqueuePriority(w, false));
+        const latest = allWishes[allWishes.length - 1];
+        if (latest) danmaku.enqueuePriority(latest, false);
       }
     },
     onWishCardClick: (wish) => {
