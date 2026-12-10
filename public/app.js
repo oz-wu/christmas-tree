@@ -25,9 +25,9 @@
   const AUTHOR_STORAGE_KEY = 'christmas_starlight_author_v1';
 
   const THEME_ORDER = [
-    { key: 'aurora', label: '极光', fullName: '极光蓝银' },
-    { key: 'gold', label: '奢金', fullName: '香槟奢金' },
-    { key: 'rose', label: '粉金', fullName: '粉金梦境' }
+    { key: 'rose', label: '粉雪', fullName: '粉雪梦境' },
+    { key: 'aurora', label: '极光', fullName: '极光冰雪' },
+    { key: 'gold', label: '奢金', fullName: '香槟奢金' }
   ];
 
   const FALLBACK_SEEDS = [
@@ -373,6 +373,7 @@
   let currentThemeIndex = 0;
 
   const treeScene = new window.StarlightTreeScene(treeCanvas, {
+    initialTheme: 'rose',
     onSequenceStage: (stage) => {
       if (stage === 'reset') {
         heroCalligraphy.classList.remove('is-revealed');
