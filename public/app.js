@@ -614,21 +614,24 @@
     off.height = H;
     const ctx = off.getContext('2d');
 
-    // 1. 居中裁切实时 3D 圣诞树画布铺满 9:16 海报底图
-    const srcW = treeCanvas.width;
-    const srcH = treeCanvas.height;
-    const srcRatio = srcW / srcH;
-    const dstRatio = W / H;
-
-    let sx = 0, sy = 0, sw = srcW, sh = srcH;
-    if (srcRatio > dstRatio) {
-      sw = srcH * dstRatio;
-      sx = (srcW - sw) * 0.5;
+    // 1. 居中裁切实时 WebGL 圣诞树画布与叠加层铺满 9:16 海报底图
+    if (typeof treeScene.drawCompositeTo === 'function') {
+      treeScene.drawCompositeTo(ctx, W, H);
     } else {
-      sh = srcW / dstRatio;
-      sy = (srcH - sh) * 0.5;
+      const srcW = treeCanvas.width;
+      const srcH = treeCanvas.height;
+      const srcRatio = srcW / srcH;
+      const dstRatio = W / H;
+      let sx = 0, sy = 0, sw = srcW, sh = srcH;
+      if (srcRatio > dstRatio) {
+        sw = srcH * dstRatio;
+        sx = (srcW - sw) * 0.5;
+      } else {
+        sh = srcW / dstRatio;
+        sy = (srcH - sh) * 0.5;
+      }
+      ctx.drawImage(treeCanvas, sx, sy, sw, sh, 0, 0, W, H);
     }
-    ctx.drawImage(treeCanvas, sx, sy, sw, sh, 0, 0, W, H);
 
     // 2. 底部柔暗渐层衬托文字清晰度
     const bottomFade = ctx.createLinearGradient(0, H * 0.62, 0, H);
