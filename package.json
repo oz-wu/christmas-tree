@@ -1,0 +1,13 @@
+{
+  "name": "christmas-starlight-tree",
+  "version": "1.0.0",
+  "description": "梦幻 3D 粒子流光圣诞树 — 微信朋友圈全员互通祝福弹幕页",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}

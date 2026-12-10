@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#030a1a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+  <!-- 微信与朋友圈分享信息 -->
+  <title>Merry Christmas · 极光星尘圣诞树</title>
+  <meta name="description" content="深蓝极光夜空下，看一颗银白星光盘旋长成圣诞树，写下你的圣诞祝福飘满今夜星空 ✨" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Merry Christmas · 极光星尘圣诞树" />
+  <meta property="og:description" content="点亮极光星尘圣诞树，输入你的圣诞祝福，与所有朋友一起在星空下滚动传递温暖 ✨" />
+  <meta property="og:image" content="/share-cover.svg" />
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/style.css?v=3" />
+</head>
+<body data-scene-theme="aurora">
+  <!-- 自定义配置：发朋友圈前可在这里轻松修改花体文案或你的专属落款 -->
+  <script>
+    window.TREE_CONFIG = {
+      title: 'Merry Christmas',
+      // 若想署名，例如 '2026 · 来自 小明 的圣诞夜邀请'，直接填写即可；留空则仅展示花体字
+      hostSignature: '',
+      // 同步拉取新祝福间隔（毫秒）
+      pollIntervalMs: 7000
+    };
+  </script>
+
+  <main class="stage" id="stage">
+    <!-- 3D 极光粒子流光圣诞树画布 -->
+    <canvas id="treeCanvas" class="tree-canvas" aria-label="深蓝极光夜空粒子圣诞树动画"></canvas>
+
+    <!-- 动态滚动祝福弹幕层（开场动画高潮后柔和入场） -->
+    <div id="danmakuLayer" class="danmaku-layer" aria-live="polite"></div>
+
+    <!-- 顶部栏：左上极简圣诞倒计时 + 右上核心控制 -->
+    <header class="top-bar">
+      <div class="countdown-badge" id="countdownBadge" aria-live="off">
+        <span class="countdown-icon" aria-hidden="true">❄</span>
+        <span id="countdownText">正在计算圣诞倒计时...</span>
+      </div>
+
+      <div class="top-actions">
+        <button
+          type="button"
+          id="replayBtn"
+          class="icon-btn hide-in-pure"
+          aria-label="重播星光生长开场动画"
+          title="重播开场动画"
+        >
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          id="musicBtn"
+          class="icon-btn music-btn hide-in-pure"
+          aria-label="播放或暂停圣诞八音盒音乐"
+          title="圣诞八音盒音乐"
+        >
+          <svg class="icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 18V5l12-2v13"></path>
+            <circle cx="6" cy="18" r="3"></circle>
+            <circle cx="18" cy="16" r="3"></circle>
+          </svg>
+          <span class="sound-waves" aria-hidden="true">
+            <i></i><i></i><i></i>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          id="toggleDanmakuBtn"
+          class="icon-btn"
+          aria-label="切换纯净观树模式"
+          title="隐藏/显示界面与弹幕（便于纯净截图）"
+        >
+          <svg class="icon-svg icon-eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7S2 12 2 12z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <svg class="icon-svg icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.2 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"></path>
+            <path d="M9.9 4.24A10.8 10.8 0 0 1 12 5c6.2 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"></path>
+            <line x1="2" y1="2" x2="22" y2="22"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 右侧极简竖排互动栏（单手大拇指轻松操作，不遮挡树身与天空） -->
+    <aside class="side-rail hide-in-pure" id="sideRail" aria-label="圣诞树互动工具栏">
+      <button type="button" id="nebulaBtn" class="rail-btn" title="合拢成树 / 炸裂成银河星云（也可双击圣诞树）">
+        <span class="rail-icon" aria-hidden="true">✦</span>
+        <span class="rail-label" id="nebulaLabel">星云</span>
+      </button>
+
+      <button type="button" id="fireworkBtn" class="rail-btn" title="在夜空燃放流光烟花">
+        <span class="rail-icon" aria-hidden="true">✺</span>
+        <span class="rail-label">烟花</span>
+      </button>
+
+      <button type="button" id="themeBtn" class="rail-btn" title="切换极光蓝银 / 香槟奢金 / 粉金梦境主题">
+        <span class="rail-icon theme-swatch" id="themeSwatch" aria-hidden="true"></span>
+        <span class="rail-label" id="themeLabel">极光</span>
+      </button>
+
+      <button type="button" id="posterBtn" class="rail-btn" title="生成 9:16 高清朋友圈圣诞纪念海报">
+        <span class="rail-icon" aria-hidden="true">⬒</span>
+        <span class="rail-label">海报</span>
+      </button>
+    </aside>
+
+    <!-- 轻提示 Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <!-- 底部区域：浮现花体字 Merry Christmas + 祝福输入栏 -->
+    <footer class="bottom-dock" id="bottomDock">
+      <div class="hero-calligraphy" id="heroCalligraphy" aria-live="polite">
+        <h1 class="script-title" id="mainTitle">Merry Christmas</h1>
+        <p class="host-signature" id="hostSignature" hidden></p>
+      </div>
+
+      <div class="status-strip hide-in-pure">
+        <button type="button" id="openBookBtn" class="count-pill" aria-label="查看全部朋友的圣诞祝福">
+          <span class="spark-dot" aria-hidden="true"></span>
+          <span id="wishCountText">正在点亮星光祝福...</span>
+          <span class="pill-arrow" aria-hidden="true">›</span>
+        </button>
+        <span class="gesture-hint">双击散成星云 · 点挂牌看祝福</span>
+      </div>
+
+      <div class="composer-bar hide-in-pure">
+        <button type="button" id="openComposerBtn" class="composer-trigger">
+          <span class="trigger-placeholder">写下你的圣诞祝福，挂上树梢并飘满星空...</span>
+          <span class="trigger-cta">送出祝福 ✨</span>
+        </button>
+      </div>
+    </footer>
+  </main>
+
+  <!-- 1. 写祝福弹窗 -->
+  <div id="composerModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-sheet composer-sheet" role="dialog" aria-modal="true" aria-labelledby="composerHeading">
+      <div class="sheet-header">
+        <div>
+          <h2 id="composerHeading" class="sheet-title">挂上一份圣诞祝福</h2>
+          <p class="sheet-subtitle">发送后将挂上枝头拍立得挂牌，并在所有朋友的星空中滚动展示</p>
+        </div>
+        <button type="button" class="close-btn" data-close="composer" aria-label="关闭">✕</button>
+      </div>
+
+      <form id="wishForm" class="wish-form" novalidate>
+        <div class="field-group">
+          <label class="field-label" for="wishInput">祝福内容</label>
+          <div class="textarea-wrap">
+            <textarea
+              id="wishInput"
+              name="text"
+              rows="3"
+              maxlength="60"
+              placeholder="例如：愿这个冬天的所有美好都如约而至，圣诞快乐 ✨"
+              required
+            ></textarea>
+            <span id="charCount" class="char-count">0 / 60</span>
+          </div>
+        </div>
+
+        <div class="quick-chips" aria-label="快捷祝福灵感">
+          <button type="button" class="chip" data-text="愿这个冬天的所有美好都如约而至，圣诞快乐 ✨">圣诞快乐 ✨</button>
+          <button type="button" class="chip" data-text="祝你岁岁常欢愉，年年皆胜意，平安喜乐 ❄️">平安喜乐 ❄️</button>
+          <button type="button" class="chip" data-text="Merry Christmas! 祝所有朋友暴富、开心、好梦常在 🎄">暴富开心 🎄</button>
+          <button type="button" class="chip" data-text="把今晚最亮的极光星尘送给你，冬日温暖，万事顺遂 🌟">万事顺遂 🌟</button>
+        </div>
+
+        <div class="form-row">
+          <div class="field-group author-group">
+            <label class="field-label" for="authorInput">你的署名（选填）</label>
+            <input
+              id="authorInput"
+              name="author"
+              type="text"
+              maxlength="16"
+              placeholder="如：小林 / 一位好友"
+              autocomplete="nickname"
+            />
+          </div>
+
+          <div class="field-group theme-group">
+            <span class="field-label">星光色系</span>
+            <div class="theme-picker" role="radiogroup" aria-label="祝福弹幕色系">
+              <button type="button" class="theme-dot active" data-theme="gold" aria-label="流光金" title="流光金"></button>
+              <button type="button" class="theme-dot" data-theme="snow" aria-label="星河白" title="星河白"></button>
+              <button type="button" class="theme-dot" data-theme="crimson" aria-label="圣诞红" title="圣诞红"></button>
+              <button type="button" class="theme-dot" data-theme="ice" aria-label="极光蓝" title="极光蓝"></button>
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" id="submitWishBtn" class="submit-btn">
+          <span>点亮并送上星空</span>
+          <span aria-hidden="true">✦</span>
+        </button>
+      </form>
+    </section>
+  </div>
+
+  <!-- 2. 全部祝福册抽屉 -->
+  <div id="bookModal" class="modal-backdrop" aria-hidden="true">
+    <section class="modal-sheet book-sheet" role="dialog" aria-modal="true" aria-labelledby="bookHeading">
+      <div class="sheet-header">
+        <div>
+          <h2 id="bookHeading" class="sheet-title">圣诞星光祝福册</h2>
+          <p class="sheet-subtitle" id="bookSyncHint">所有朋友的祝福将实时同步于此</p>
+        </div>
+        <button type="button" class="close-btn" data-close="book" aria-label="关闭">✕</button>
+      </div>
+
+      <ul id="wishList" class="wish-list"></ul>
+
+      <div class="book-footer">
+        <button type="button" id="bookWriteBtn" class="submit-btn">我也写一句祝福 ✨</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 3. 树上挂牌点击弹出的金边拍立得祝福卡 -->
+  <div id="polaroidModal" class="modal-backdrop modal-center" aria-hidden="true">
+    <section class="polaroid-dialog" role="dialog" aria-modal="true" aria-labelledby="polaroidAuthor">
+      <button type="button" class="polaroid-close" data-close="polaroid" aria-label="关闭">✕</button>
+
+      <div class="polaroid-frame">
+        <div class="polaroid-sky" id="polaroidSky">
+          <div class="polaroid-star-emblem" aria-hidden="true">✶</div>
+          <p class="polaroid-quote" id="polaroidText"></p>
+          <span class="polaroid-date" id="polaroidTime"></span>
+        </div>
+        <div class="polaroid-caption">
+          <span class="polaroid-from" id="polaroidAuthor"></span>
+          <span class="polaroid-stamp">Merry Christmas</span>
+        </div>
+      </div>
+
+      <div class="polaroid-nav">
+        <button type="button" id="polaroidPrevBtn" class="ghost-pill-btn">‹ 上一张</button>
+        <span class="polaroid-index" id="polaroidIndex">1 / 6</span>
+        <button type="button" id="polaroidNextBtn" class="ghost-pill-btn">下一张 ›</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- 4. 一键生成 9:16 朋友圈高清纪念海报弹窗 -->
+  <div id="posterModal" class="modal-backdrop modal-center" aria-hidden="true">
+    <section class="modal-sheet poster-sheet" role="dialog" aria-modal="true" aria-labelledby="posterHeading">
+      <div class="sheet-header">
+        <div>
+          <h2 id="posterHeading" class="sheet-title">专属圣诞纪念海报</h2>
+          <p class="sheet-subtitle">手机端长按下方海报即可保存发朋友圈</p>
+        </div>
+        <button type="button" class="close-btn" data-close="poster" aria-label="关闭">✕</button>
+      </div>
+
+      <div class="poster-preview-wrap">
+        <img id="posterImg" class="poster-img" alt="圣诞星光树专属纪念海报" />
+      </div>
+
+      <div class="poster-actions">
+        <a id="posterDownloadLink" class="submit-btn poster-download" download="merry-christmas-tree.png" href="#">
+          <span>下载高清海报 PNG</span>
+          <span aria-hidden="true">↓</span>
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <script src="/tree.js?v=3"></script>
+  <script src="/music.js?v=3"></script>
+  <script src="/app.js?v=3"></script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600">
+  <defs>
+    <radialGradient id="sky" cx="50%" cy="46%" r="62%">
+      <stop offset="0%" stop-color="#13294b"/>
+      <stop offset="55%" stop-color="#081226"/>
+      <stop offset="100%" stop-color="#030712"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="52%" r="42%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28"/>
+      <stop offset="60%" stop-color="#1d4ed8" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="treeGold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff8dc"/>
+      <stop offset="45%" stop-color="#ffd479"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+  <rect width="600" height="600" fill="url(#sky)"/>
+  <circle cx="300" cy="310" r="240" fill="url(#halo)"/>
+  <g filter="url(#softGlow)">
+    <path d="M300 72 L309 102 L339 111 L309 120 L300 150 L291 120 L261 111 L291 102 Z" fill="#fff7d6"/>
+    <path d="M300 132 C270 198, 225 268, 172 374 C216 400, 384 400, 428 374 C375 268, 330 198, 300 132 Z" fill="none" stroke="url(#treeGold)" stroke-width="3" stroke-dasharray="4 9"/>
+    <path d="M235 235 C270 250, 330 245, 355 225" fill="none" stroke="#ffd479" stroke-width="4" stroke-linecap="round"/>
+    <path d="M204 302 C258 326, 344 318, 388 292" fill="none" stroke="#fde68a" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M174 370 C248 400, 356 392, 424 362" fill="none" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+    <circle cx="285" cy="195" r="5" fill="#fff6d6"/>
+    <circle cx="322" cy="222" r="6" fill="#fda4af"/>
+    <circle cx="264" cy="268" r="6" fill="#7dd3fc"/>
+    <circle cx="346" cy="285" r="5.5" fill="#fde68a"/>
+    <circle cx="232" cy="336" r="6.5" fill="#fda4af"/>
+    <circle cx="312" cy="348" r="6" fill="#6ee7b7"/>
+    <circle cx="372" cy="342" r="5.5" fill="#7dd3fc"/>
+    <ellipse cx="300" cy="430" rx="140" ry="22" fill="none" stroke="#ffd479" stroke-opacity="0.45" stroke-width="2.5"/>
+  </g>
+  <text x="300" y="510" text-anchor="middle" font-family="Georgia, serif" font-size="38" fill="#ffe7b0" letter-spacing="4">Merry Christmas</text>
+  <text x="300" y="548" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#cbd5e1" letter-spacing="3">点亮星光圣诞树 · 写下你的圣诞祝福</text>
+</svg>
