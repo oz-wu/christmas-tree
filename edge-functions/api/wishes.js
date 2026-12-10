@@ -1,9 +1,13 @@
 /**
  * 腾讯云 EdgeOne Pages Edge Functions — /api/wishes
- * 同时兼容 context.env.WISHES_KV 与全局绑定 globalThis.WISHES_KV
+ * 存储优先级：
+ * 1. 已绑定 EdgeOne KV (WISHES_KV) -> 直接读写 EdgeOne KV
+ * 2. 未开通 EdgeOne KV 时 -> 透明桥接至已上线的 Cloudflare KV 永久后端，零等待审核实现全员实时互通
+ * 3. 上游不可达时 -> 优雅降级至内存态保证页面永不报错
  */
 
 const KV_KEY = 'christmas_wishes_v1';
+const CLOUDFLARE_BACKEND = 'https://christmas-tree.1569685114.workers.dev';
 const MAX_WISHES = 300;
 const MAX_TEXT_LENGTH = 60;
 const MAX_AUTHOR_LENGTH = 16;
@@ -66,6 +70,11 @@ function resolveKv(context) {
   return null;
 }
 
+function getUpstreamBase(context) {
+  const custom = context && context.env && context.env.UPSTREAM_API_BASE;
+  return (custom || CLOUDFLARE_BACKEND).replace(/\/$/, '');
+}
+
 function jsonResponse(data, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -88,35 +97,42 @@ function cleanText(value, maxLen) {
     .slice(0, maxLen);
 }
 
-async function loadWishes(context) {
-  const kv = resolveKv(context);
-  if (kv) {
-    const raw = await kv.get(KV_KEY);
-    if (raw) {
-      try {
-        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return { wishes: parsed, storage: 'edgeone-kv' };
-        }
-      } catch {
-        // 解析异常时回退种子
-      }
+async function proxyToCloudflare(context, method, queryStr, rawBody) {
+  const upstreamUrl = `${getUpstreamBase(context)}/api/wishes${queryStr || ''}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const res = await fetch(upstreamUrl, {
+      method,
+      headers: method === 'POST' ? { 'Content-Type': 'application/json' } : undefined,
+      body: method === 'POST' ? rawBody : undefined,
+      signal: controller.signal
+    });
+    const text = await res.text();
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === 'object') {
+      parsed.storage = `edgeone-bridge->${parsed.storage || 'cloudflare-kv'}`;
     }
-    await kv.put(KV_KEY, JSON.stringify(SEED_WISHES));
-    return { wishes: [...SEED_WISHES], storage: 'edgeone-kv' };
+    return jsonResponse(parsed, res.status);
+  } finally {
+    clearTimeout(timer);
   }
-  return { wishes: memoryFallback, storage: 'memory-fallback' };
 }
 
-async function persistWishes(context, wishes) {
-  const trimmed = wishes.slice(-MAX_WISHES);
-  const kv = resolveKv(context);
-  if (kv) {
-    await kv.put(KV_KEY, JSON.stringify(trimmed));
-    return { wishes: trimmed, storage: 'edgeone-kv' };
+async function loadFromEdgeKv(kv) {
+  const raw = await kv.get(KV_KEY);
+  if (raw) {
+    try {
+      const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        return parsed;
+      }
+    } catch {
+      // 解析异常时回退种子
+    }
   }
-  memoryFallback = trimmed;
-  return { wishes: trimmed, storage: 'memory-fallback' };
+  await kv.put(KV_KEY, JSON.stringify(SEED_WISHES));
+  return [...SEED_WISHES];
 }
 
 export async function onRequestOptions() {
@@ -133,24 +149,45 @@ export async function onRequestOptions() {
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const since = Number(url.searchParams.get('since') || 0);
-  const { wishes: allWishes, storage } = await loadWishes(context);
-  const wishes = since > 0
-    ? allWishes.filter((item) => Number(item.createdAt) > since)
-    : allWishes;
+  const kv = resolveKv(context);
 
-  return jsonResponse({
-    ok: true,
-    storage,
-    total: allWishes.length,
-    wishes,
-    serverTime: Date.now()
-  });
+  if (kv) {
+    const allWishes = await loadFromEdgeKv(kv);
+    const wishes = since > 0
+      ? allWishes.filter((item) => Number(item.createdAt) > since)
+      : allWishes;
+    return jsonResponse({
+      ok: true,
+      storage: 'edgeone-kv',
+      total: allWishes.length,
+      wishes,
+      serverTime: Date.now()
+    });
+  }
+
+  // 透明桥接至已开通的 Cloudflare KV 云数据库
+  try {
+    return await proxyToCloudflare(context, 'GET', url.search, null);
+  } catch {
+    const wishes = since > 0
+      ? memoryFallback.filter((item) => Number(item.createdAt) > since)
+      : memoryFallback;
+    return jsonResponse({
+      ok: true,
+      storage: 'memory-fallback',
+      total: memoryFallback.length,
+      wishes,
+      serverTime: Date.now()
+    });
+  }
 }
 
 export async function onRequestPost(context) {
+  let rawText;
   let body;
   try {
-    body = await context.request.json();
+    rawText = await context.request.text();
+    body = JSON.parse(rawText || '{}');
   } catch {
     return jsonResponse({ ok: false, error: '请求格式不正确' }, 400);
   }
@@ -162,26 +199,47 @@ export async function onRequestPost(context) {
 
   const author = cleanText(body && body.author, MAX_AUTHOR_LENGTH) || '一位好友';
   const theme = ALLOWED_THEMES.has(body && body.theme) ? body.theme : 'gold';
+  const kv = resolveKv(context);
 
-  const wish = {
-    id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    text,
-    author,
-    theme,
-    createdAt: Date.now()
-  };
+  if (kv) {
+    const wish = {
+      id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text,
+      author,
+      theme,
+      createdAt: Date.now()
+    };
+    const current = await loadFromEdgeKv(kv);
+    current.push(wish);
+    const trimmed = current.slice(-MAX_WISHES);
+    await kv.put(KV_KEY, JSON.stringify(trimmed));
+    return jsonResponse(
+      { ok: true, storage: 'edgeone-kv', wish, total: trimmed.length },
+      201
+    );
+  }
 
-  const { wishes } = await loadWishes(context);
-  wishes.push(wish);
-  const saved = await persistWishes(context, wishes);
-
-  return jsonResponse(
-    {
-      ok: true,
-      storage: saved.storage,
-      wish,
-      total: saved.wishes.length
-    },
-    201
-  );
+  // 透明桥接写入 Cloudflare KV 云数据库
+  try {
+    return await proxyToCloudflare(
+      context,
+      'POST',
+      '',
+      JSON.stringify({ text, author, theme })
+    );
+  } catch {
+    const wish = {
+      id: `w-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      text,
+      author,
+      theme,
+      createdAt: Date.now()
+    };
+    memoryFallback.push(wish);
+    memoryFallback = memoryFallback.slice(-MAX_WISHES);
+    return jsonResponse(
+      { ok: true, storage: 'memory-fallback', wish, total: memoryFallback.length },
+      201
+    );
+  }
 }
